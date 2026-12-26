@@ -2,9 +2,15 @@
 name: workset-local
 services:
   workset:
-    build: .
+    image: ghcr.io/ingoldsby/workset:main
     ports:
       - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 3s
+      start_period: 30s
+      retries: 5
     volumes:
       - local-data:/data
     environment:

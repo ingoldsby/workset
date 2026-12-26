@@ -4,17 +4,25 @@
 
 ## Run Workset on your computer
 
-Start Docker Desktop or Docker Engine with Compose v2. Run these commands from a terminal. If you already have the latest checkout, run just the last command from its root.
+Start Docker Desktop or Docker Engine with Compose v2. In an empty folder, download the [local configuration](https://raw.githubusercontent.com/ingoldsby/workset/main/compose.local.yaml) and start the prebuilt image. You can do both in a terminal.
 
 ```sh
-git clone https://github.com/ingoldsby/workset.git
-cd workset
-docker compose -f compose.local.yaml up -d --build
+curl -fL https://raw.githubusercontent.com/ingoldsby/workset/main/compose.local.yaml -o workset.yaml
+docker compose -f workset.yaml up -d --wait
 ```
 
-The first build takes several minutes. Open [Workset on this computer](http://127.0.0.1:3000/login) and sign in with `test@example.com` and `password`. This private demo starts with 44 exercises. Change the password before using personal data.
+In Windows PowerShell use `curl.exe` for the first command. If you already have the latest checkout, run just the second command from its root using `compose.local.yaml` in place of `workset.yaml`.
 
-The database and app key stay in a local Docker volume between restarts. To stop Workset, run `docker compose -f compose.local.yaml down`. To start it again, run `docker compose -f compose.local.yaml up -d`. To see startup errors, run `docker compose -f compose.local.yaml logs --tail 50`.
+After Docker reports **Healthy**, open [Workset on this computer](http://127.0.0.1:3000/login) and sign in with `test@example.com` and `password`. This private demo starts with 44 exercises. Change the password before using personal data.
+
+The database and app key stay in a local Docker volume between restarts. Run these commands in the same folder as `workset.yaml`.
+
+| Task | Command |
+| --- | --- |
+| Stop Workset | `docker compose -f workset.yaml down` |
+| Start again | `docker compose -f workset.yaml up -d --wait` |
+| Update Workset | `docker compose -f workset.yaml up -d --pull always --wait` |
+| Check startup errors | `docker compose -f workset.yaml logs --tail 50` |
 
 The demo listens on this computer only and has its own workout history. For iPhone sync, sign in to the same [HTTPS site](https://workset.kneebone.com.au/login) with the same member account on both devices. See the [production deployment guide](docs/DEPLOYMENT.md).
 
