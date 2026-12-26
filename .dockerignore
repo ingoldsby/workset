@@ -5,6 +5,7 @@
 !.env.example
 node_modules
 vendor
+bootstrap/cache/*
 storage/app/*
 storage/framework/cache/*
 storage/framework/sessions/*

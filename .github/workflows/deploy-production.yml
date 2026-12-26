@@ -21,20 +21,21 @@ jobs:
     steps:
       - name: Check production connection settings
         env:
-          HOST: ${{ secrets.PRODUCTION_HOST }}
-          USERNAME: ${{ secrets.PRODUCTION_USER }}
-          KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          PRODUCTION_USER: ${{ secrets.PRODUCTION_USER }}
+          PRODUCTION_SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
         run: |
-          for setting in HOST USERNAME KEY; do
+          missing=0
+          for setting in PRODUCTION_USER PRODUCTION_SSH_KEY; do
             if [[ -z "${!setting}" ]]; then
-              echo "::error::Missing production SSH setting $setting"
-              exit 1
+              echo "::error::Missing Actions secret $setting"
+              missing=1
             fi
           done
+          exit "$missing"
       - name: Back up, deploy and verify the selected main revision
         uses: appleboy/ssh-action@v1.0.0
         with:
-          host: ${{ secrets.PRODUCTION_HOST }}
+          host: ${{ secrets.PRODUCTION_HOST || 'workset.kneebone.com.au' }}
           username: ${{ secrets.PRODUCTION_USER }}
           key: ${{ secrets.PRODUCTION_SSH_KEY }}
           script: |

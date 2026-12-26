@@ -2,7 +2,23 @@
 
 [Log a workout](docs/USER_GUIDE.md#logging-workouts) · [Install on iPhone and sync offline workouts](docs/USER_GUIDE.md#mobile--offline-usage) · [Link a TCX export](docs/USER_GUIDE.md#linking-an-icardio-activity)
 
-## Workout logger setup
+## Run Workset on your computer
+
+Start Docker Desktop or Docker Engine with Compose v2. Run these commands from a terminal. If you already have the latest checkout, run just the last command from its root.
+
+```sh
+git clone https://github.com/ingoldsby/workset.git
+cd workset
+docker compose -f compose.local.yaml up -d --build
+```
+
+The first build takes several minutes. Open [Workset on this computer](http://127.0.0.1:3000/login) and sign in with `test@example.com` and `password`. This private demo starts with 44 exercises. Change the password before using personal data.
+
+The database and app key stay in a local Docker volume between restarts. To stop Workset, run `docker compose -f compose.local.yaml down`. To start it again, run `docker compose -f compose.local.yaml up -d`. To see startup errors, run `docker compose -f compose.local.yaml logs --tail 50`.
+
+The demo listens on this computer only and has its own workout history. For iPhone sync, sign in to the same [HTTPS site](https://workset.kneebone.com.au/login) with the same member account on both devices. See the [production deployment guide](docs/DEPLOYMENT.md).
+
+## Workout logger setup without Docker
 
 Use PHP 8.4 with SimpleXML, Composer 2 and a Vite-compatible Node.js release such as Node 22.12+. Follow [local setup](CONTRIBUTING.md#local-development-setup) for Laravel configuration. With dependencies and the database configured, run the following in the repository root.
 

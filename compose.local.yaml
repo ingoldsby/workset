@@ -1,0 +1,41 @@
+# Desktop-only sandbox. This separate project never attaches to Workset's MySQL volume.
+name: workset-local
+services:
+  workset:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - local-data:/data
+    environment:
+      APP_NAME: Workset
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_URL: http://127.0.0.1:3000
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /data/workset.sqlite
+      SESSION_DRIVER: database
+      SESSION_COOKIE: workset_local_session
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      BROADCAST_CONNECTION: log
+      MAIL_MAILER: log
+      SCOUT_DRIVER: collection
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        if [ ! -s /data/app-key ]; then
+          php -r 'echo "base64:".base64_encode(random_bytes(32));' > /data/app-key
+        fi
+        export APP_KEY="$$(cat /data/app-key)"
+        touch "$$DB_DATABASE"
+        php artisan migrate --no-interaction
+        if [ ! -f /data/initialised ]; then
+          php artisan db:seed --no-interaction
+          touch /data/initialised
+        fi
+        exec php artisan serve --host=0.0.0.0 --port=3000 --tries=1 --no-reload
+volumes:
+  local-data:
