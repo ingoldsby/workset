@@ -18,6 +18,7 @@ class CardioEntry extends Model
         'training_session_id',
         'cardio_type',
         'entry_date',
+        'tcx_started_at',
         'duration_seconds',
         'distance',
         'distance_unit',
@@ -32,6 +33,7 @@ class CardioEntry extends Model
         return [
             'cardio_type' => CardioType::class,
             'entry_date' => 'date',
+            'tcx_started_at' => 'datetime',
             'duration_seconds' => 'integer',
             'distance' => 'decimal:2',
             'avg_heart_rate' => 'integer',

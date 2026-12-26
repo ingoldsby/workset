@@ -2,40 +2,51 @@
 
 namespace App\Livewire\Log;
 
+use App\Enums\SetType;
 use App\Models\Exercise;
 use App\Models\MemberExercise;
-use App\Models\SessionExercise;
-use App\Models\SessionSet;
 use App\Models\TrainingSession;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class SessionLogger extends Component
 {
-    public ?string $sessionId = null;
-    public ?TrainingSession $session = null;
-    public array $exercises = [];
+    #[Locked]
+    public string $sessionId;
+
     public int $restTimerSeconds = 0;
+
     public bool $timerActive = false;
+
     public bool $showExerciseSelector = false;
+
     public string $exerciseSearch = '';
-    public array $availableExercises = [];
 
-    public function mount(?string $sessionId = null): void
+    public function mount(string $sessionId): void
     {
-        if ($sessionId) {
-            $this->session = TrainingSession::with(['exercises.exercise', 'exercises.memberExercise', 'exercises.sets'])
-                ->findOrFail($sessionId);
-
-            $this->authorize('update', $this->session);
+        $this->sessionId = $sessionId;
+        if ($this->session()->isCompleted()) {
+            $this->redirect(route('history.show', $sessionId));
         }
+    }
+
+    private function session(bool $forUpdate = false): TrainingSession
+    {
+        $session = TrainingSession::query()
+            ->when($forUpdate, fn ($query) => $query->lockForUpdate())
+            ->findOrFail($this->sessionId);
+
+        $this->authorize('update', $session);
+        abort_if($forUpdate && $session->isCompleted(), 409, 'This session is already complete.');
+
+        return $session;
     }
 
     public function openExerciseSelector(): void
     {
         $this->showExerciseSelector = true;
-        $this->loadAvailableExercises();
     }
 
     public function closeExerciseSelector(): void
@@ -44,118 +55,116 @@ class SessionLogger extends Component
         $this->exerciseSearch = '';
     }
 
-    public function updatedExerciseSearch(): void
+    private function availableExercises(TrainingSession $session): array
     {
-        $this->loadAvailableExercises();
-    }
+        $search = "%{$this->exerciseSearch}%";
 
-    public function loadAvailableExercises(): void
-    {
-        $globalExercises = Exercise::query()
-            ->when($this->exerciseSearch, fn($q) => $q->where('name', 'like', "%{$this->exerciseSearch}%"))
+        $global = Exercise::query()
+            ->where('name', 'like', $search)
             ->orderBy('name')
             ->limit(20)
-            ->get()
-            ->map(fn($ex) => ['id' => $ex->id, 'name' => $ex->name, 'type' => 'global'])
-            ->all();
+            ->get(['id', 'name'])
+            ->map(fn (Exercise $exercise): array => [
+                'id' => $exercise->id,
+                'name' => $exercise->name,
+                'type' => 'global',
+            ]);
 
-        $memberExercises = MemberExercise::query()
-            ->where('user_id', Auth::id())
-            ->when($this->exerciseSearch, fn($q) => $q->where('name', 'like', "%{$this->exerciseSearch}%"))
+        return MemberExercise::query()
+            ->where('user_id', $session->user_id)
+            ->where('name', 'like', $search)
             ->orderBy('name')
             ->limit(20)
-            ->get()
-            ->map(fn($ex) => ['id' => $ex->id, 'name' => $ex->name, 'type' => 'member'])
+            ->get(['id', 'name'])
+            ->map(fn (MemberExercise $exercise): array => [
+                'id' => $exercise->id,
+                'name' => $exercise->name,
+                'type' => 'member',
+            ])
+            ->concat($global)
             ->all();
-
-        $this->availableExercises = array_merge($memberExercises, $globalExercises);
     }
 
     public function selectExercise(string $exerciseId, string $exerciseType): void
     {
-        $this->addExercise($exerciseId, $exerciseType);
+        DB::transaction(function () use ($exerciseId, $exerciseType): void {
+            $session = $this->session(forUpdate: true);
+
+            if ($exerciseType === 'member') {
+                MemberExercise::where('user_id', $session->user_id)->findOrFail($exerciseId);
+            } else {
+                abort_unless($exerciseType === 'global', 422);
+                Exercise::findOrFail($exerciseId);
+            }
+
+            $key = $exerciseType === 'member' ? 'member_exercise_id' : 'exercise_id';
+
+            if ($session->exercises()->where($key, $exerciseId)->exists()) {
+                $this->addError('exercise', __('This exercise has already been added to the session.'));
+
+                return;
+            }
+
+            $session->exercises()->create([
+                $key => $exerciseId,
+                'order' => $session->exercises()->max('order') + 1,
+            ]);
+        });
+
         $this->closeExerciseSelector();
     }
 
-    public function addExercise(string $exerciseId, string $exerciseType): void
+    public function addSet(string $sessionExerciseId, array $setData): bool
     {
-        if (! $this->session) {
-            $this->session = TrainingSession::create([
-                'user_id' => Auth::id(),
-                'scheduled_date' => today(),
-                'started_at' => now(),
-            ]);
-        }
+        $values = validator(array_map(fn ($value) => $value === '' ? null : $value, $setData), [
+            'weight' => ['nullable', 'decimal:0,2', 'numeric', 'between:0,9999.99'],
+            'reps' => ['required', 'integer', 'between:1,9999'],
+            'rpe' => ['nullable', 'integer', 'between:1,10'],
+            'restTime' => ['nullable', 'integer', 'between:0,3600'],
+        ])->validate();
 
-        // Check if exercise already exists in this session
-        $isDuplicate = collect($this->exercises)->contains(function ($ex) use ($exerciseId, $exerciseType) {
-            return $ex['id'] === $exerciseId && $ex['type'] === $exerciseType;
+        DB::transaction(function () use ($sessionExerciseId, $values): void {
+            $session = $this->session(forUpdate: true);
+            $exercise = $session->exercises()->findOrFail($sessionExerciseId);
+
+            if ($session->isPending()) {
+                $session->update(['started_at' => now()]);
+            }
+
+            $set = $exercise->sets()->where('completed', false)
+                ->where('skipped', false)
+                ->whereNull('performed_reps')
+                ->whereNotNull('prescribed_reps')
+                ->orderBy('set_number')
+                ->first();
+
+            $set ??= $exercise->sets()->make([
+                'set_type' => SetType::Normal,
+                'set_number' => $exercise->sets()->max('set_number') + 1,
+            ]);
+
+            $set->fill([
+                'performed_weight' => $values['weight'] ?? null,
+                'performed_reps' => $values['reps'],
+                'performed_rpe' => $values['rpe'] ?? null,
+                'completed' => true,
+                'completed_at' => now(),
+            ]);
+
+            $set->completed_as_prescribed = $set->prescribed_reps === $set->performed_reps
+                && $set->prescribed_weight === $set->performed_weight
+                && ($set->prescribed_rpe === null || $set->prescribed_rpe === $set->performed_rpe);
+            $set->save();
         });
 
-        if ($isDuplicate) {
-            session()->flash('warning', __('This exercise has already been added to the session.'));
-            return;
+        if (! empty($values['restTime'])) {
+            $this->startRestTimer($values['restTime']);
         }
 
-        $exercise = $exerciseType === 'global'
-            ? Exercise::find($exerciseId)
-            : MemberExercise::find($exerciseId);
-
-        if (! $exercise) {
-            return;
-        }
-
-        // Create SessionExercise record
-        $sessionExercise = SessionExercise::create([
-            'training_session_id' => $this->session->id,
-            'exercise_id' => $exerciseType === 'global' ? $exerciseId : null,
-            'member_exercise_id' => $exerciseType === 'member' ? $exerciseId : null,
-            'order' => count($this->exercises),
-        ]);
-
-        $this->exercises[] = [
-            'session_exercise_id' => $sessionExercise->id,
-            'id' => $exerciseId,
-            'type' => $exerciseType,
-            'name' => $exercise->name,
-            'sets' => [],
-        ];
+        return true;
     }
 
-    public function addSet(int $exerciseIndex, array $setData): void
-    {
-        if (! isset($this->exercises[$exerciseIndex])) {
-            return;
-        }
-
-        $exercise = $this->exercises[$exerciseIndex];
-
-        $set = SessionSet::create([
-            'session_exercise_id' => $exercise['session_exercise_id'],
-            'set_number' => count($exercise['sets']) + 1,
-            'performed_weight' => $this->sanitizeNumericInput($setData['weight'] ?? null),
-            'performed_reps' => $this->sanitizeNumericInput($setData['reps'] ?? null),
-            'performed_rpe' => $this->sanitizeNumericInput($setData['rpe'] ?? null),
-        ]);
-
-        $this->exercises[$exerciseIndex]['sets'][] = $set;
-
-        // Start rest timer if configured
-        if (isset($setData['restTime']) && $setData['restTime'] > 0) {
-            $this->startRestTimer($setData['restTime']);
-        }
-    }
-
-    private function sanitizeNumericInput(mixed $value): ?float
-    {
-        if ($value === '' || $value === null) {
-            return null;
-        }
-
-        return (float) $value;
-    }
-
-    public function startRestTimer(int $seconds): void
+    private function startRestTimer(int $seconds): void
     {
         $this->restTimerSeconds = $seconds;
         $this->timerActive = true;
@@ -169,21 +178,40 @@ class SessionLogger extends Component
 
     public function completeSession(): void
     {
-        if (! $this->session) {
-            return;
-        }
+        DB::transaction(function (): void {
+            $session = $this->session(forUpdate: true);
 
-        $this->session->update([
-            'completed_at' => now(),
-        ]);
+            if (! $session->sessionSets()->where('skipped', false)->where('performed_reps', '>', 0)->exists()) {
+                $this->addError('session', __('Log at least one set before completing this session.'));
 
-        session()->flash('success', __('Session completed successfully!'));
+                return;
+            }
 
-        $this->redirect(route('history.index'));
+            $session->update([
+                'started_at' => $session->started_at ?? now(),
+                'completed_at' => now(),
+            ]);
+
+            session()->flash('success', __('Session completed successfully!'));
+            $this->redirect(route('history.index'));
+        });
     }
 
     public function render(): View
     {
-        return view('livewire.log.session-logger');
+        $session = $this->session();
+
+        return view('livewire.log.session-logger', [
+            'session' => $session,
+            'exercises' => $session->exercises()
+                ->orderBy('order')
+                ->with([
+                    'exercise',
+                    'memberExercise' => fn ($query) => $query->where('user_id', $session->user_id),
+                    'sets' => fn ($query) => $query->orderBy('set_number'),
+                ])
+                ->get(),
+            'availableExercises' => $this->showExerciseSelector ? $this->availableExercises($session) : [],
+        ]);
     }
 }

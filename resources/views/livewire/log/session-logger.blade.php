@@ -24,28 +24,39 @@
                         {{ __('Current Session') }}
                     </h3>
                     <div class="text-sm text-gray-600">
-                        {{ __('Started') }}: {{ $session->started_at->format('g:i A') }}
+                        {{ $session->started_at ? __('Started').' '.$session->started_at->format('g:i A') : __('Not started') }}
                     </div>
                 </div>
 
-                @if(empty($exercises))
+                @if($errors->any())
+                    <p role="alert" class="mb-3 text-sm text-red-700">{{ $errors->first() }}</p>
+                @endif
+
+                @if($exercises->isEmpty())
                     <div class="text-center py-8 text-gray-500">
                         <p>{{ __('No exercises logged yet.') }}</p>
                         <p class="text-sm mt-2">{{ __('Add an exercise to get started.') }}</p>
                     </div>
                 @else
                     <div class="space-y-6">
-                        @foreach($exercises as $index => $exercise)
-                            <div class="border border-gray-200 rounded-lg p-4">
-                                <h4 class="font-semibold text-gray-900 mb-3">{{ $exercise['name'] }}</h4>
+                        @foreach($exercises as $exercise)
+                            <div wire:key="exercise-{{ $exercise->id }}" class="border border-gray-200 rounded-lg p-4">
+                                <h4 class="font-semibold text-gray-900 mb-3">{{ $exercise->getExerciseName() }}</h4>
 
-                                @if(count($exercise['sets']) > 0)
+                                @if(count($exercise->sets) > 0)
                                     <div class="space-y-2 mb-3">
-                                        @foreach($exercise['sets'] as $set)
+                                        @foreach($exercise->sets as $set)
                                             <div class="flex items-center justify-between bg-gray-50 p-2 rounded">
                                                 <span class="text-sm text-gray-600">{{ __('Set') }} {{ $set->set_number }}</span>
                                                 <div class="text-sm">
-                                                    @if($set->performed_weight)
+                                                    @if($set->skipped)
+                                                        {{ __('Skipped') }}
+                                                    @elseif(!$set->performed_reps && $set->prescribed_reps)
+                                                        {{ __('Target') }} {{ $set->prescribed_reps }} {{ __('reps') }}
+                                                        @if($set->prescribed_weight !== null)
+                                                            {{ $set->prescribed_weight }}kg
+                                                        @endif
+                                                    @elseif($set->performed_weight !== null)
                                                         <span class="font-medium">{{ $set->performed_weight }}kg</span>
                                                     @endif
                                                     @if($set->performed_reps)
@@ -71,7 +82,9 @@
                                             <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('Weight (kg)') }}</label>
                                             <input
                                                 type="number"
-                                                step="0.5"
+                                                step="0.01"
+                                                min="0"
+                                                inputmode="decimal"
                                                 x-model="weight"
                                                 placeholder="0"
                                                 class="w-full border-gray-300 focus:border-blue-500 focus:ring-blue-500 rounded text-sm"
@@ -81,6 +94,8 @@
                                             <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('Reps') }}</label>
                                             <input
                                                 type="number"
+                                                min="1"
+                                                inputmode="numeric"
                                                 x-model="reps"
                                                 placeholder="0"
                                                 class="w-full border-gray-300 focus:border-blue-500 focus:ring-blue-500 rounded text-sm"
@@ -90,8 +105,8 @@
                                             <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('RPE') }}</label>
                                             <input
                                                 type="number"
-                                                step="0.5"
-                                                min="0"
+                                                step="1"
+                                                min="1"
                                                 max="10"
                                                 x-model="rpe"
                                                 placeholder="0"
@@ -100,7 +115,8 @@
                                         </div>
                                     </div>
                                     <button
-                                        @click="$wire.addSet({{ $index }}, { weight: weight, reps: reps, rpe: rpe }).then(() => { weight = ''; reps = ''; rpe = ''; })"
+                                        wire:loading.attr="disabled"
+                                        @click="$wire.addSet('{{ $exercise->id }}', { weight, reps, rpe })"
                                         class="w-full inline-flex items-center justify-center px-4 py-2 bg-blue-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-blue-700"
                                     >
                                         {{ __('Add Set') }}
@@ -119,7 +135,7 @@
                         {{ __('Add Exercise') }}
                     </button>
 
-                    @if(!empty($exercises))
+                    @if($exercises->isNotEmpty())
                         <button
                             wire:click="completeSession"
                             class="flex-1 inline-flex items-center justify-center px-4 py-2 bg-green-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-green-700"

@@ -1,76 +1,96 @@
-/**
- * PWA Service Worker Registration
- * Handles registration, updates, and offline functionality
- */
+// The cache contains the anonymous logger shell and its public assets only.
+// Drafts and pending uploads stay in the logger's account-specific storage.
+const pwa = document.currentScript.dataset;
+const shellCache = 'workset-log-v2';
 
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        registerServiceWorker();
-    });
-}
-
-/**
- * Register the service worker
- */
-async function registerServiceWorker() {
+function clearWorkoutAccount() {
     try {
-        const registration = await navigator.serviceWorker.register('/service-worker.js', {
-            scope: '/',
-        });
-
-        console.log('[PWA] Service Worker registered:', registration.scope);
-
-        // Check for updates periodically
-        setInterval(() => {
-            registration.update();
-        }, 60 * 60 * 1000); // Check every hour
-
-        // Handle updates
-        registration.addEventListener('updatefound', () => {
-            const newWorker = registration.installing;
-
-            newWorker.addEventListener('statechange', () => {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                    showUpdateNotification();
-                }
-            });
-        });
-
-        // Request notification permission after first successful registration
-        if (Notification.permission === 'default') {
-            setTimeout(requestNotificationPermission, 5000);
-        }
-
-    } catch (error) {
-        console.error('[PWA] Service Worker registration failed:', error);
+        localStorage.removeItem('workset.account');
+    } finally {
+        window.dispatchEvent(new Event('workset:logout'));
     }
 }
 
-/**
- * Show update notification when new version is available
- */
-function showUpdateNotification() {
-    const notification = document.createElement('div');
-    notification.className = 'fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-blue-600 text-white rounded-lg shadow-lg p-4 z-50 flex items-center justify-between';
-    notification.innerHTML = `
-        <div class="flex-1">
-            <p class="font-semibold">New version available!</p>
-            <p class="text-sm text-blue-100">Reload to get the latest features</p>
-        </div>
-        <button
-            onclick="window.location.reload()"
-            class="ml-4 px-4 py-2 bg-white text-blue-600 rounded font-semibold text-sm hover:bg-blue-50 transition"
-        >
-            Reload
-        </button>
-    `;
+function watchAccount() {
+    const previous = localStorage.getItem('workset.account');
+    if ('signedOut' in pwa || (pwa.account && previous && previous !== pwa.account)) {
+        clearWorkoutAccount();
+    }
 
-    document.body.appendChild(notification);
+    // Navigation links call form.submit() directly, which skips the submit event.
+    for (const type of ['click', 'submit']) {
+        document.addEventListener(type, (event) => {
+            const form = event.target.closest('form');
+            if (form && new URL(form.action).pathname === pwa.logout) {
+                clearWorkoutAccount();
+            }
+        }, true);
+    }
+}
 
-    // Auto-dismiss after 10 seconds
-    setTimeout(() => {
-        notification.remove();
-    }, 10000);
+try {
+    watchAccount();
+} catch {
+    // Storage may be disabled in private browsing.
+}
+
+window.worksetOfflineReady = prepareLogger().catch(() => false);
+
+async function prepareLogger() {
+    if (!('serviceWorker' in navigator) || !('caches' in window)) {
+        return false;
+    }
+
+    const cache = await caches.open(shellCache);
+    const existing = await navigator.serviceWorker.getRegistration('/');
+    if (existing?.active && await cache.match(pwa.shell)) {
+        if (!navigator.onLine) {
+            return true;
+        }
+        refreshLogger(cache).catch(() => {
+            // Keep the last complete version if the connection drops during an update.
+        });
+        return true;
+    }
+
+    await navigator.serviceWorker.register('/service-worker.js');
+    await navigator.serviceWorker.ready;
+    await refreshLogger(cache);
+    return true;
+}
+
+async function refreshLogger(cache) {
+    const options = { credentials: 'omit', redirect: 'error', cache: 'no-cache' };
+    const response = await fetch(pwa.shell, options);
+    if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) {
+        throw new Error('Workout logger unavailable');
+    }
+
+    const html = await response.clone().text();
+    const shell = new DOMParser().parseFromString(html, 'text/html');
+    const assets = new Set([pwa.offline, '/manifest.json', '/pwa-register.js']);
+    const tags = shell.querySelectorAll('script[type="module"][src], link[rel="stylesheet"], link[rel="modulepreload"]');
+
+    // Use the Vite output URLs in this exact shell, including shared modules.
+    if (!tags.length || shell.querySelector('[name="csrf-token"], [name="_token"], [data-account]')) {
+        throw new Error('Invalid workout shell');
+    }
+
+    for (const tag of tags) {
+        const url = new URL(tag.src || tag.href, location.origin);
+        if (url.origin !== location.origin || !url.pathname.startsWith('/build/assets/')) {
+            throw new Error('An offline workout requires a local production build');
+        }
+        assets.add(url.href);
+    }
+
+    // Publish the HTML last. A failed download must not strand an offline user.
+    await cache.addAll([...assets].map(url => new Request(url, options)));
+    await cache.put(pwa.shell, response);
+}
+
+if (pwa.account && 'Notification' in window && Notification.permission === 'default') {
+    setTimeout(requestNotificationPermission, 5000);
 }
 
 /**
@@ -198,143 +218,4 @@ function urlBase64ToUint8Array(base64String) {
     }
 
     return outputArray;
-}
-
-/**
- * Check if app is running in standalone mode (installed PWA)
- */
-function isStandalone() {
-    return window.matchMedia('(display-mode: standalone)').matches ||
-           window.navigator.standalone ||
-           document.referrer.includes('android-app://');
-}
-
-/**
- * Show install prompt
- */
-let deferredPrompt;
-
-window.addEventListener('beforeinstallprompt', (e) => {
-    // Prevent default mini-infobar
-    e.preventDefault();
-    deferredPrompt = e;
-
-    // Show custom install prompt after delay
-    if (!isStandalone()) {
-        setTimeout(showInstallPrompt, 30000); // Show after 30 seconds
-    }
-});
-
-/**
- * Show custom install prompt
- */
-function showInstallPrompt() {
-    if (!deferredPrompt) return;
-
-    const prompt = document.createElement('div');
-    prompt.className = 'fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg shadow-xl p-4 z-50';
-    prompt.innerHTML = `
-        <div class="flex items-start">
-            <div class="flex-shrink-0">
-                <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-                </svg>
-            </div>
-            <div class="ml-3 flex-1">
-                <h3 class="text-sm font-bold">Install Workset</h3>
-                <p class="mt-1 text-xs text-blue-100">Add to your home screen for quick access and offline use</p>
-                <div class="mt-3 flex space-x-2">
-                    <button
-                        onclick="handleInstallResponse(true)"
-                        class="px-3 py-1.5 bg-white text-blue-600 text-xs font-semibold rounded hover:bg-blue-50 transition"
-                    >
-                        Install
-                    </button>
-                    <button
-                        onclick="handleInstallResponse(false)"
-                        class="px-3 py-1.5 bg-blue-500 text-white text-xs font-semibold rounded hover:bg-blue-400 transition"
-                    >
-                        Not now
-                    </button>
-                </div>
-            </div>
-            <button
-                onclick="this.closest('div').parentElement.remove()"
-                class="ml-2 text-blue-200 hover:text-white"
-            >
-                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
-    `;
-
-    document.body.appendChild(prompt);
-
-    window.handleInstallResponse = async (install) => {
-        prompt.remove();
-
-        if (install && deferredPrompt) {
-            deferredPrompt.prompt();
-            const { outcome } = await deferredPrompt.userChoice;
-            console.log('[PWA] Install prompt outcome:', outcome);
-            deferredPrompt = null;
-        }
-    };
-}
-
-/**
- * Detect when app is successfully installed
- */
-window.addEventListener('appinstalled', () => {
-    console.log('[PWA] App installed successfully');
-    deferredPrompt = null;
-});
-
-/**
- * Online/Offline status handling
- */
-window.addEventListener('online', () => {
-    console.log('[PWA] Back online');
-    showConnectionStatus('online');
-
-    // Trigger background sync
-    if ('serviceWorker' in navigator && 'sync' in navigator.serviceWorker) {
-        navigator.serviceWorker.ready.then((registration) => {
-            registration.sync.register('sync-session-sets');
-            registration.sync.register('sync-session-completion');
-        });
-    }
-});
-
-window.addEventListener('offline', () => {
-    console.log('[PWA] Offline');
-    showConnectionStatus('offline');
-});
-
-/**
- * Show connection status toast
- */
-function showConnectionStatus(status) {
-    const toast = document.createElement('div');
-    const isOnline = status === 'online';
-
-    toast.className = `fixed top-4 right-4 ${isOnline ? 'bg-green-600' : 'bg-orange-600'} text-white rounded-lg shadow-lg p-3 z-50 flex items-center space-x-2`;
-    toast.innerHTML = `
-        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            ${isOnline
-                ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>'
-                : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>'
-            }
-        </svg>
-        <span class="text-sm font-medium">
-            ${isOnline ? 'Back online - Syncing data...' : 'You\'re offline - Changes will sync later'}
-        </span>
-    `;
-
-    document.body.appendChild(toast);
-
-    setTimeout(() => {
-        toast.remove();
-    }, 4000);
 }

@@ -2,10 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\User;
 use App\Models\TrainingSession;
+use App\Models\User;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 class WorkoutAnalysisService
 {
@@ -13,21 +12,31 @@ class WorkoutAnalysisService
     {
         $sessions = $this->getRecentSessions($user, $daysBack);
 
+        $cardio = $this->analyzeCardio($user, $daysBack);
+        $period = [
+            'days' => $daysBack,
+            'start_date' => now()->subDays($daysBack)->toDateString(),
+            'end_date' => now()->toDateString(),
+        ];
+
         if ($sessions->isEmpty()) {
-            return $this->getEmptyAnalysis();
+            $analysis = $this->getEmptyAnalysis();
+
+            if ($cardio['total_sessions'] > 0) {
+                $analysis['period'] = $period;
+                $analysis['cardio_analysis'] = $cardio;
+            }
+
+            return $analysis;
         }
 
         return [
-            'period' => [
-                'days' => $daysBack,
-                'start_date' => now()->subDays($daysBack)->toDateString(),
-                'end_date' => now()->toDateString(),
-            ],
+            'period' => $period,
             'session_summary' => $this->analyzeSessionSummary($sessions),
             'muscle_groups' => $this->analyzeMuscleGroups($sessions),
             'exercise_categories' => $this->analyzeExerciseCategories($sessions),
             'volume_metrics' => $this->analyzeVolumeMetrics($sessions),
-            'cardio_analysis' => $this->analyzeCardio($user, $daysBack),
+            'cardio_analysis' => $cardio,
             'weekly_patterns' => $this->analyzeWeeklyPatterns($sessions),
             'recovery_analysis' => $this->analyzeRecovery($sessions),
         ];

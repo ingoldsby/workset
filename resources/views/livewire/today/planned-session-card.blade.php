@@ -7,9 +7,9 @@
                         <h3 class="text-lg font-semibold text-gray-900">
                             {{ __("Today's Session") }}
                         </h3>
-                        @if($plannedSession->programDay)
+                        @if($plannedSession->sessionPlan?->programDay)
                             <p class="text-sm text-gray-600">
-                                {{ $plannedSession->programDay->name }}
+                                {{ $plannedSession->sessionPlan?->programDay->name }}
                             </p>
                         @endif
                     </div>
@@ -28,21 +28,13 @@
                 @endif
 
                 <div class="space-y-3">
-                    @forelse($plannedSession->sessionExercises as $sessionExercise)
+                    @forelse($plannedSession->exercises as $sessionExercise)
                         <div class="border-l-4 border-blue-500 pl-3 py-2">
                             <div class="font-medium text-gray-900">
                                 {{ $sessionExercise->exercise?->name ?? $sessionExercise->memberExercise?->name }}
                             </div>
                             <div class="text-sm text-gray-600">
-                                {{ $sessionExercise->sets }} sets
-                                @if($sessionExercise->reps_min && $sessionExercise->reps_max)
-                                    &times; {{ $sessionExercise->reps_min }}-{{ $sessionExercise->reps_max }} reps
-                                @elseif($sessionExercise->reps_min)
-                                    &times; {{ $sessionExercise->reps_min }} reps
-                                @endif
-                                @if($sessionExercise->weight)
-                                    @ {{ $sessionExercise->weight }}kg
-                                @endif
+                                {{ trans_choice('{1} 1 set|[0,*] :count sets', $sessionExercise->sets->count()) }}
                             </div>
                         </div>
                     @empty

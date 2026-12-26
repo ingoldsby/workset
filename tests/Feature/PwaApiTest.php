@@ -2,6 +2,7 @@
 
 use App\Enums\Role;
 use App\Models\Exercise;
+use App\Models\MemberExercise;
 use App\Models\TrainingSession;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
@@ -223,6 +224,69 @@ describe('PWA API Endpoints', function () {
     });
 
     describe('offline sync - session sets', function () {
+        it('stores a numbered set under its session exercise and acknowledges retries', function (): void {
+            $member = User::factory()->create();
+            $session = TrainingSession::factory()->create(['user_id' => $member->id]);
+            $exercise = MemberExercise::factory()->create(['user_id' => $member->id]);
+            Sanctum::actingAs($member);
+
+            $payload = [
+                'training_session_id' => $session->id,
+                'member_exercise_id' => $exercise->id,
+                'set_number' => 1,
+                'weight_performed' => 42.5,
+                'reps_performed' => 9,
+                'rpe_performed' => 8,
+                'notes' => 'Neutral grip',
+            ];
+            $route = route('sessionSets.store');
+            $response = $this->postJson($route, $payload)->assertCreated()->assertJson($payload);
+            $this->postJson($route, $payload)->assertOk()->assertExactJson($response->json());
+            $this->postJson($route, [...$payload, 'reps_performed' => 6])->assertConflict();
+            $this->postJson($route, [...$payload, 'set_number' => 2, 'reps_performed' => 6])->assertCreated();
+
+            $logged = $session->exercises()->sole();
+            expect($logged->member_exercise_id)->toBe($exercise->id)
+                ->and($logged->notes)->toBe('Neutral grip')
+                ->and($logged->sets()->count())->toBe(2)
+                ->and($logged->sets()->orderBy('set_number')->pluck('performed_reps')->all())->toBe([9, 6]);
+
+            $this->assertDatabaseHas('session_sets', [
+                'session_exercise_id' => $logged->id,
+                'set_number' => 1,
+                'performed_weight' => 42.5,
+                'performed_rpe' => 8,
+                'completed' => true,
+            ]);
+        });
+
+        it('refuses foreign sessions, foreign custom exercises and ambiguous exercise IDs', function (): void {
+            $member = User::factory()->create();
+            Sanctum::actingAs($member);
+
+            $route = route('sessionSets.store');
+            $payload = [
+                'training_session_id' => TrainingSession::factory()->create()->id,
+                'exercise_id' => Exercise::factory()->create()->id,
+                'set_number' => 1,
+                'reps_performed' => 8,
+            ];
+            $this->postJson($route, $payload)->assertForbidden();
+
+            $payload['training_session_id'] = TrainingSession::factory()->create(['user_id' => $member->id])->id;
+            $payload['member_exercise_id'] = MemberExercise::factory()->create(['user_id' => $member->id])->id;
+            $this->postJson($route, $payload)->assertJsonValidationErrors('exercise_id');
+
+            $payload['exercise_id'] = null;
+            $payload['member_exercise_id'] = MemberExercise::factory()->create()->id;
+            $this->postJson($route, $payload)->assertJsonValidationErrors('member_exercise_id');
+            $this->assertDatabaseCount('session_exercises', 0);
+
+            $payload['exercise_id'] = Exercise::factory()->create()->id;
+            $payload['member_exercise_id'] = null;
+            $this->postJson($route, $payload)->assertCreated()->assertJson($payload);
+        });
+
         it('validates training session exists', function () {
             $user = User::factory()->create(['role' => Role::Member]);
 

@@ -20,3 +20,6 @@ Dockerfile
 .gitignore
 .gitattributes
 phpunit.xml
+public/build
+public/hot
+database/*.sqlite*

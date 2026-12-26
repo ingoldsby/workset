@@ -1,4 +1,4 @@
-FROM php:8.4-fpm-alpine
+FROM php:8.4-fpm-alpine AS php-base
 
 # Install system dependencies
 RUN apk add --no-cache \
@@ -47,11 +47,23 @@ COPY composer.json composer.lock ./
 # Install dependencies (skip scripts that require Laravel to bootstrap)
 RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
 
+FROM php-base AS frontend
+
+# Tailwind scans both the app views and Laravel's pagination views in vendor.
+COPY package.json package-lock.json ./
+RUN npm ci --include=dev --no-audit --no-fund
+COPY vite.config.js tailwind.config.js postcss.config.js ./
+COPY resources/ ./resources/
+RUN npm run build
+
+FROM php-base
+
 # Copy application files
 COPY . .
+COPY --from=frontend /var/www/html/public/build/ ./public/build/
 
 # Create required directories if they don't exist
-RUN mkdir -p storage/framework/{sessions,views,cache} \
+RUN mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache/data \
     && mkdir -p storage/logs \
     && mkdir -p bootstrap/cache
 

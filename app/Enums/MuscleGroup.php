@@ -4,6 +4,7 @@ namespace App\Enums;
 
 enum MuscleGroup: string
 {
+    case Unspecified = 'unspecified';
     case Chest = 'chest';
     case Back = 'back';
     case Shoulders = 'shoulders';
@@ -24,6 +25,7 @@ enum MuscleGroup: string
     public function label(): string
     {
         return match ($this) {
+            self::Unspecified => 'Unspecified',
             self::Chest => 'Chest',
             self::Back => 'Back',
             self::Shoulders => 'Shoulders',

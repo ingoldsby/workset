@@ -4,9 +4,11 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test:offline": "npm run build && node tests/Browser/offline.mjs"
     },
     "devDependencies": {
+        "@fontsource-variable/manrope": "^6.0.0",
         "@tailwindcss/forms": "^0.5.2",
         "@tailwindcss/vite": "^4.0.0",
         "alpinejs": "^3.4.2",
@@ -14,8 +16,10 @@
         "axios": "^1.11.0",
         "concurrently": "^9.0.1",
         "laravel-vite-plugin": "^2.0.0",
+        "playwright-core": "1.56.1",
         "postcss": "^8.4.31",
         "tailwindcss": "^3.1.0",
+        "terser": "^5.44.1",
         "vite": "^7.0.7"
     }
 }

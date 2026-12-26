@@ -1,3 +1,28 @@
+# Workset
+
+[Log a workout](docs/USER_GUIDE.md#logging-workouts) · [Install on iPhone and sync offline workouts](docs/USER_GUIDE.md#mobile--offline-usage) · [Link a TCX export](docs/USER_GUIDE.md#linking-an-icardio-activity)
+
+## Workout logger setup
+
+Use PHP 8.4 with SimpleXML, Composer 2 and a Vite-compatible Node.js release such as Node 22.12+. Follow [local setup](CONTRIBUTING.md#local-development-setup) for Laravel configuration. With dependencies and the database configured, run the following in the repository root.
+
+```sh
+php artisan migrate
+php artisan db:seed --class=StarterExerciseSeeder
+npm ci
+npm run build
+```
+
+The named seeder adds 44 common exercises and can be run again. Use an invited member account. On a disposable local database, the default DatabaseSeeder also creates a test member. Keep that demo account out of production.
+
+Serve the app and built assets from the same HTTPS origin. The logger needs the production Vite build for offline use. Stop the Vite dev server before testing offline. On desktop, loopback HTTP also supports service workers. The iPhone needs a trusted HTTPS address reachable at least during installation and sync.
+
+### Checks
+
+Run `php artisan test` for the Laravel suite. With PHP SQLite and Chromium installed, run `npm run test:offline` to build and exercise the mobile logger with a temporary SQLite database and local server. Set `CHROMIUM_PATH` if Chromium is outside `/usr/bin/chromium`. The test stops the server to check offline startup and recovery, then checks sync, duplicate prevention and logout. A physical iPhone check remains useful for Safari and Home Screen storage behaviour.
+
+---
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

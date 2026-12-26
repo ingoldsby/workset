@@ -9,15 +9,18 @@ use Livewire\Component;
 class SessionDetail extends Component
 {
     public ?string $sessionId = null;
+
     public ?TrainingSession $session = null;
 
     public function mount(?string $sessionId = null): void
     {
         if ($sessionId) {
             $this->session = TrainingSession::with([
+                'exercises' => fn ($query) => $query->orderBy('order'),
                 'exercises.exercise',
                 'exercises.memberExercise',
-                'exercises.sets'
+                'exercises.sets' => fn ($query) => $query->orderBy('set_number'),
+                'cardioEntries',
             ])->findOrFail($sessionId);
 
             $this->authorize('view', $this->session);

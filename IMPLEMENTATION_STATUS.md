@@ -205,36 +205,15 @@ Comprehensive form-based progression rule system implemented:
 - ✅ Add/remove multiple rules per exercise
 - ✅ Rules stored as JSON in program_day_exercises table
 
-## ✅ Phase 6: PWA & Offline Support (COMPLETE)
-Full Progressive Web App implementation with offline capabilities:
+## Phase 6 · PWA and offline workouts
 
-### Core PWA Features
-- ✅ Web app manifest.json with app metadata and icons
-- ✅ Service worker with comprehensive caching strategies
-- ✅ Offline page with helpful messaging
-- ✅ PWA registration script with update detection
-- ✅ Apple mobile web app meta tags for iOS support
-
-### Caching Strategies
-- ✅ **Cache-first**: App shell, static assets, exercise library
-  - Instant loading from cache
-  - Background updates for freshness
-- ✅ **Stale-while-revalidate**: Dynamic content (programs, sessions, history)
-  - Immediate response from cache
-  - Background update and cache refresh
-- ✅ **Network-first**: Authentication, Livewire, real-time data
-  - Always try network first
-  - Fallback to cache when offline
-
-### Offline Functionality
-- ✅ **Background Sync**: Automatic synchronisation when back online
-  - Session sets logged offline sync automatically
-  - Session completion syncs on reconnect
-  - IndexedDB for offline data storage
-- ✅ **Offline Detection**: Visual indicators for connection status
-  - Toast notifications for online/offline transitions
-  - Automatic sync trigger when reconnecting
-- ✅ **Offline Scope**: Exercise library + current sessions accessible offline
+### Offline logging
+- The home screen app starts at `/log`. Open it online after installing so it can download the exercise library and prepare offline assets in that app’s storage.
+- The service worker tries the network for navigation. When disconnected, `/log` and `/` open the public workout shell. Other pages offer a link back to the logger.
+- Only the anonymous shell, offline page, manifest, registration script and versioned Vite assets go into the service worker cache. Authenticated responses, history and analytics require a connection.
+- IndexedDB holds the exercise catalogue, active draft and pending completed workouts separately per account. Signing out removes the active account selection. Sign back into the same account to recover queued work.
+- The logger retries pending uploads when the app reconnects or is reopened. iOS can suspend closed or background apps, so reopen Workset at home to confirm that the queue cleared.
+- The logger fetches an authenticated catalogue with `GET /quick-workouts` and uploads each completed workout with `POST /quick-workouts`. Each upload has a stable client ID to prevent duplicate workouts on retry.
 
 ### Web Push Notifications
 - ✅ **VAPID Integration**: Web push notification support
@@ -250,27 +229,11 @@ Full Progressive Web App implementation with offline capabilities:
   - Open new windows for notifications
   - Customizable notification actions
 
-### Install Experience
-- ✅ **Custom Install Prompt**: Branded install experience
-  - Delayed prompt (30 seconds after load)
-  - Custom UI matching app design
-  - Dismissible with "Not now" option
-- ✅ **App Shortcuts**: Quick actions from home screen
-  - Log Session shortcut
-  - View History shortcut
-  - Analytics shortcut
-- ✅ **Standalone Mode Detection**: PWA-specific UI adjustments
-  - Hide install prompt when already installed
-  - Detect display mode (standalone/browser)
+### Installation
+On iPhone, use Share → Add to Home Screen in Safari. Other browsers may provide an install action in their menu. Launch the installed app online before relying on it offline.
 
-### Update Management
-- ✅ **Auto-update Detection**: Notify users of new versions
-  - Hourly update checks
-  - Visual update notification
-  - One-click reload to update
-- ✅ **Cache Versioning**: Clean old caches automatically
-  - Version-based cache naming
-  - Automatic cleanup on activation
+### Updates
+On an online visit, the registration script downloads the assets referenced by the new public shell before putting its HTML in the cache. If the download fails, the previous shell remains available. Activating the worker removes the legacy cache that could contain account-specific pages.
 
 ### API Endpoints
 - ✅ `/api/push/vapid-public-key` - Get VAPID public key

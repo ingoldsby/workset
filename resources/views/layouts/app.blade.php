@@ -7,30 +7,22 @@
 
         <title>{{ config('app.name', 'Laravel') }}</title>
 
-        @if(config('app.env') === 'production')
-            <!-- PWA Manifest -->
-            <link rel="manifest" href="/manifest.json">
-            <meta name="theme-color" content="#2563eb">
-            <meta name="apple-mobile-web-app-capable" content="yes">
-            <meta name="mobile-web-app-capable" content="yes">
-            <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-            <meta name="apple-mobile-web-app-title" content="{{ config('app.name') }}">
-        @endif
-
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+        @include('layouts.pwa', ['account' => auth()->id()])
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
-
-        @if(config('app.env') === 'production')
-            <script src="/pwa-register.js" defer></script>
-        @endif
     </head>
-    <body class="font-sans antialiased">
-        <div class="min-h-screen bg-gray-100">
+    <body class="font-sans antialiased" data-account="{{ auth()->id() }}" data-workout-sync="{{ route('quickWorkouts.store', absolute: false) }}">
+        <div class="min-h-screen bg-[#f5f7f3]">
             @include('layouts.navigation')
+
+            <div hidden data-sync-success role="status" class="bg-green-100 p-4 text-center">
+                {{ __('Your workouts synced.') }}
+                <a class="underline" href="{{ route('history.index') }}">{{ __('View updated history') }}</a>
+            </div>
+            <div hidden data-sync-error role="status" class="bg-amber-100 p-4 text-center">
+                <a class="underline" href="{{ route('log.index') }}">{{ __('Open your workout log to check sync.') }}</a>
+            </div>
 
             <!-- Page Heading -->
             @isset($header)
@@ -46,5 +38,6 @@
                 {{ $slot }}
             </main>
         </div>
+        @livewireScripts
     </body>
 </html>

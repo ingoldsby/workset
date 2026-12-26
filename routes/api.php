@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\SessionSetController;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -52,23 +53,7 @@ Route::middleware('auth:sanctum')->group(function () {
  * Offline sync API routes
  */
 Route::middleware('auth:sanctum')->group(function () {
-    // Sync offline session sets
-    Route::post('/session-sets', function (Illuminate\Http\Request $request) {
-        $validated = $request->validate([
-            'training_session_id' => ['required', 'string', 'exists:training_sessions,id'],
-            'exercise_id' => ['nullable', 'string', 'exists:exercises,id'],
-            'member_exercise_id' => ['nullable', 'string', 'exists:member_exercises,id'],
-            'set_number' => ['required', 'integer', 'min:1'],
-            'weight_performed' => ['nullable', 'numeric', 'min:0'],
-            'reps_performed' => ['nullable', 'integer', 'min:0'],
-            'rpe_performed' => ['nullable', 'numeric', 'min:1', 'max:10'],
-            'notes' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $set = App\Models\SessionSet::create($validated);
-
-        return response()->json($set, 201);
-    });
+    Route::post('/session-sets', [SessionSetController::class, 'store'])->name('sessionSets.store');
 
     // Complete a session
     Route::post('/sessions/{session}/complete', function (Illuminate\Http\Request $request, string $sessionId) {

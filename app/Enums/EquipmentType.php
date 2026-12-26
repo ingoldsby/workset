@@ -4,6 +4,7 @@ namespace App\Enums;
 
 enum EquipmentType: string
 {
+    case Unspecified = 'unspecified';
     case Barbell = 'barbell';
     case Dumbbell = 'dumbbell';
     case SmithMachine = 'smith_machine';
@@ -21,6 +22,7 @@ enum EquipmentType: string
     public function label(): string
     {
         return match ($this) {
+            self::Unspecified => 'Unspecified',
             self::Barbell => 'Barbell',
             self::Dumbbell => 'Dumbbell',
             self::SmithMachine => 'Smith Machine',

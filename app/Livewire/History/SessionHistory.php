@@ -3,7 +3,7 @@
 namespace App\Livewire\History;
 
 use App\Models\TrainingSession;
-use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Livewire\Component;
@@ -14,9 +14,13 @@ class SessionHistory extends Component
     use WithPagination;
 
     public string $search = '';
+
     public ?string $dateFrom = null;
+
     public ?string $dateTo = null;
+
     public bool $showCompleted = true;
+
     public bool $showIncomplete = false;
 
     public function mount(): void
@@ -50,16 +54,18 @@ class SessionHistory extends Component
         $this->resetPage();
     }
 
-    public function viewSession(string $sessionId): void
-    {
-        $this->redirect(route('history.show', $sessionId));
-    }
-
     public function render(): View
     {
         $query = TrainingSession::query()
             ->where('user_id', Auth::id())
-            ->with(['sessionSets.exercise', 'sessionSets.memberExercise']);
+            ->whereNotNull('started_at')
+            ->with([
+                'exercises' => fn ($query) => $query->orderBy('order'),
+                'exercises.exercise',
+                'exercises.memberExercise',
+                'cardioEntries',
+            ])
+            ->withCount('sessionSets');
 
         if ($this->dateFrom) {
             $query->whereDate('started_at', '>=', $this->dateFrom);
@@ -76,12 +82,11 @@ class SessionHistory extends Component
         }
 
         if ($this->search) {
-            $query->whereHas('sessionSets', function ($q) {
-                $q->whereHas('exercise', function ($q) {
-                    $q->where('name', 'like', "%{$this->search}%");
-                })->orWhereHas('memberExercise', function ($q) {
-                    $q->where('name', 'like', "%{$this->search}%");
-                });
+            $name = "%{$this->search}%";
+            $query->where(function (Builder $query) use ($name): void {
+                $query->whereRelation('exercises.exercise', 'name', 'like', $name)
+                    ->orWhereRelation('exercises.memberExercise', 'name', 'like', $name)
+                    ->orWhereRelation('cardioEntries', 'cardio_type', 'like', str_replace(' ', '_', $name));
             });
         }
 

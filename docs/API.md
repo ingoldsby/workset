@@ -166,7 +166,7 @@ Content-Type: application/json
 **Example:**
 ```javascript
 // Register service worker
-const registration = await navigator.serviceWorker.register('/sw.js');
+const registration = await navigator.serviceWorker.register('/service-worker.js');
 
 // Subscribe to push
 const subscription = await registration.pushManager.subscribe({
@@ -245,9 +245,13 @@ await subscription.unsubscribe();
 
 ## Offline Sync
 
+The installed Workset logger uses same-origin Laravel session authentication. It requests `GET /quick-workouts` for the current account, CSRF token and exercise catalogue, then submits each completed workout to `POST /quick-workouts` with that token in `X-CSRF-TOKEN`. It retries with the same `clientId` until it receives a matching receipt. Keep the app open or reopen it when connected so it can send pending workouts.
+
+The following bearer-token endpoints are for clients that submit individual sets and complete existing sessions.
+
 ### Create Session Set
 
-Create a session set entry for offline sync.
+Send one numbered set for your own session and exactly one catalogue or personal exercise. Use the same set number and values to retry pending uploads. Notes belong to the exercise in this session and are shared by its sets.
 
 **Endpoint:** `POST /api/session-sets`
 
@@ -266,7 +270,7 @@ Content-Type: application/json
   "set_number": 1,
   "weight_performed": 100.0,
   "reps_performed": 10,
-  "rpe_performed": 8.5,
+  "rpe_performed": 8,
   "notes": "Felt strong, good form"
 }
 ```
@@ -281,7 +285,7 @@ Content-Type: application/json
   "set_number": 1,
   "weight_performed": 100.0,
   "reps_performed": 10,
-  "rpe_performed": 8.5,
+  "rpe_performed": 8,
   "notes": "Felt strong, good form",
   "created_at": "2025-11-16T10:30:00.000000Z",
   "updated_at": "2025-11-16T10:30:00.000000Z"
@@ -289,7 +293,10 @@ Content-Type: application/json
 ```
 
 **Status Codes:**
-- `201 Created` - Set created successfully
+- `200 OK` - Matching set already recorded
+- `201 Created` - Set recorded successfully
+- `403 Forbidden` - Session belongs to another account
+- `409 Conflict` - This set, exercise note or completed session cannot be overwritten
 - `401 Unauthorized` - Not authenticated
 - `404 Not Found` - Training session not found
 - `422 Unprocessable Entity` - Validation errors
@@ -301,7 +308,7 @@ Content-Type: application/json
 - `set_number` - Required, integer, minimum 1
 - `weight_performed` - Optional, numeric, minimum 0
 - `reps_performed` - Optional, integer, minimum 0
-- `rpe_performed` - Optional, numeric, 1-10 scale
+- `rpe_performed` - Optional, integer, 1-10 scale
 - `notes` - Optional, string, maximum 500 characters
 
 **Example:**
@@ -312,7 +319,7 @@ const set = {
   set_number: 1,
   weight_performed: 100,
   reps_performed: 10,
-  rpe_performed: 8.5
+  rpe_performed: 8
 };
 
 const response = await fetch('/api/session-sets', {

@@ -165,7 +165,7 @@ describe('Program Versioning', function () {
                 'is_active' => false,
             ]);
 
-            $retrievedActiveVersion = $program->activeVersion();
+            $retrievedActiveVersion = $program->activeVersion;
 
             expect($retrievedActiveVersion)->not->toBeNull()
                 ->and($retrievedActiveVersion->id)->toBe($activeVersion->id)
@@ -184,7 +184,7 @@ describe('Program Versioning', function () {
                 'is_active' => false,
             ]);
 
-            $activeVersion = $program->activeVersion();
+            $activeVersion = $program->activeVersion;
 
             expect($activeVersion)->toBeNull();
         });

@@ -2,14 +2,14 @@
 
 namespace App\Livewire\Today;
 
-use App\Models\SessionPlan;
+use App\Models\TrainingSession;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Livewire\Component;
 
 class PlannedSessionCard extends Component
 {
-    public ?SessionPlan $plannedSession = null;
+    public ?TrainingSession $plannedSession = null;
 
     public function mount(): void
     {
@@ -18,14 +18,15 @@ class PlannedSessionCard extends Component
 
     public function loadPlannedSession(): void
     {
-        $this->plannedSession = SessionPlan::query()
+        $this->plannedSession = TrainingSession::query()
             ->where('user_id', Auth::id())
             ->whereDate('scheduled_date', today())
+            ->whereNull('completed_at')
             ->with([
-                'sessionExercises.exercise',
-                'sessionExercises.memberExercise',
-                'programDayExercises.exercise',
-                'programDayExercises.memberExercise',
+                'exercises.sets',
+                'exercises.exercise',
+                'exercises.memberExercise',
+                'sessionPlan.programDay',
             ])
             ->first();
     }

@@ -48,6 +48,8 @@ it('generates AI workout suggestion successfully', function () {
         'analysis_window_days' => 14,
     ]);
 
+    config(['services.openai.api_key' => '']);
+    Http::preventStrayRequests();
     Http::fake([
         'api.openai.com/*' => Http::response([
             'choices' => [

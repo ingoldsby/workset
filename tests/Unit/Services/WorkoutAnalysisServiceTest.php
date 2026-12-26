@@ -10,6 +10,10 @@ use App\Models\SessionSet;
 use App\Models\TrainingSession;
 use App\Models\User;
 use App\Services\WorkoutAnalysisService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+pest()->extend(TestCase::class)->use(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->service = new WorkoutAnalysisService;
@@ -73,7 +77,7 @@ it('analyses muscle group frequency from training sessions', function () {
         ->and($result['muscle_groups']['volume']['back'])->toBe(4);
 });
 
-it('analyses cardio activity correctly', function () {
+it('analyses standalone cardio even without a strength session', function (): void {
     CardioEntry::factory()->create([
         'user_id' => $this->user->id,
         'cardio_type' => CardioType::Boxing,
@@ -94,7 +98,10 @@ it('analyses cardio activity correctly', function () {
 
     expect($result['cardio_analysis']['total_sessions'])->toBe(2)
         ->and($result['cardio_analysis']['types'])->toHaveKeys(['boxing', 'running'])
-        ->and($result['cardio_analysis']['total_duration_minutes'])->toBeGreaterThan(60);
+        ->and($result['cardio_analysis']['total_duration_minutes'])->toBe(70.0)
+        ->and($result['cardio_analysis']['total_distance'])->toBe(5.5)
+        ->and($result['session_summary']['total_sessions'])->toBe(0)
+        ->and($result['period']['days'])->toBe(14);
 });
 
 it('calculates volume metrics accurately', function () {
@@ -129,18 +136,18 @@ it('calculates volume metrics accurately', function () {
     $result = $this->service->analyzeUserWorkouts($this->user, 14);
 
     expect($result['volume_metrics']['total_sets'])->toBe(2)
-        ->and($result['volume_metrics']['total_volume'])->toBe((10 * 50) + (8 * 55))
+        ->and($result['volume_metrics']['total_volume'])->toBe((10 * 50.0) + (8 * 55.0))
         ->and($result['volume_metrics']['average_reps_per_set'])->toBe(9.0);
 });
 
 it('identifies weekly training patterns', function () {
     $exercise = Exercise::factory()->create([
-        'primary_muscle' => MuscleGroup::Legs,
+        'primary_muscle' => MuscleGroup::Quads,
     ]);
 
     $mondaySession = TrainingSession::factory()->create([
         'user_id' => $this->user->id,
-        'completed_at' => now()->startOfWeek()->addDays(0)->setTime(10, 0),
+        'completed_at' => now()->subWeek()->startOfWeek()->setTime(10, 0),
     ]);
 
     SessionExercise::factory()->create([
@@ -150,7 +157,7 @@ it('identifies weekly training patterns', function () {
 
     $wednesdaySession = TrainingSession::factory()->create([
         'user_id' => $this->user->id,
-        'completed_at' => now()->startOfWeek()->addDays(2)->setTime(10, 0),
+        'completed_at' => now()->subWeek()->startOfWeek()->addDays(2)->setTime(10, 0),
     ]);
 
     SessionExercise::factory()->create([

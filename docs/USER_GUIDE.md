@@ -42,48 +42,13 @@ Workset uses an invite-only registration system to maintain quality and security
 
 ### First-Time Setup
 
-After creating your account:
-
-1. **Set Preferences** (Settings → Profile):
-   - Weight unit (kg/lbs)
-   - Distance unit (km/miles)
-   - Weight rounding preferences
-   - Default barbell weight
-   - Notification preferences
-
-2. **Add Custom Exercises** (if needed):
-   - Navigate to Exercise Library
-   - Click "Add Custom Exercise"
-   - Fill in exercise details
-
-3. **Create or Install a Programme**:
-   - Browse Programme Templates, or
-   - Create your own from scratch
+Sign in on your own device. Workset opens **Log workout**. You can log a workout without creating a programme. For iPhone setup, see [Mobile & Offline Usage](#mobile--offline-usage).
 
 ---
 
 ## Dashboard Overview
 
-The dashboard (Today view) shows your daily training overview:
-
-### Quick Start Card
-
-- **Planned Sessions**: Sessions scheduled for today
-- **Quick Log**: Start logging an unplanned workout
-- **Continue Session**: Resume an in-progress workout
-
-### Statistics Summary
-
-- Sessions completed this week
-- Total volume moved
-- Personal records achieved
-- Training frequency
-
-### Upcoming Schedule
-
-- Next 7 days of planned sessions
-- Session details and exercises
-- Estimated duration
+**Log workout** shows elapsed time, exercise and set counts, and the sum of weight × reps across your sets. The clock starts with the first exercise. Use **Today** for a scheduled session, or **History** to review finished workouts. On a phone, open the menu in the top right to find those links.
 
 ---
 
@@ -173,62 +138,21 @@ Organise training into distinct phases focusing on different adaptations.
 
 ## Logging Workouts
 
-### Starting a Session
+1. In **Log workout**, search by exercise name, alias, equipment or muscle. Try “flat bench” or “dumbbell”. Tap **Recent** for exercises from recent workouts or **Mine** for personal exercises. To create one, type its name and tap **Create**.
+2. Select an exercise. Enter the number of reps and, if applicable, the weight in kilograms. Leave weight blank for an unweighted exercise. The first set can start with values from your last workout.
+3. Tap **Add set** to copy the last row. Change either number for each new set. For example, enter 62.5 kg and 12 reps, then 70 kg and 9 reps. Use the × on a row to remove that set.
+4. Choose **Add exercise** to log another movement. Review the rows before finishing. Every row counts as a set.
+5. Tap **Finish** and **Save workout**. Open **History** once synced to check each set. The draft stays on the device until you save or discard it.
 
-**From Planned Session**:
-1. Go to Today or Plan view
-2. Click on planned session
-3. Click "Start Session"
+[Desktop workout example](images/workout-desktop.png) · [Mobile offline example](images/workout-mobile.png)
 
-**Quick Start**:
-1. Click "Quick Start" on dashboard
-2. Select exercises to include
-3. Begin logging
+For a scheduled session, open **Today** online and choose **Start Session**. The scheduled session editor shows prescribed sets and accepts actual reps, weight and optional RPE.
 
-### During a Workout
+### Linking an iCardio activity
 
-#### Logging Sets
+If your iCardio version offers a TCX export, save a single activity to Files on iPhone. In Workset, open **History → Import cardio** online. Select the file (up to 2 MB), choose the activity type if needed, then select a workout or create a new one. For older workouts, open the workout in History and choose **Link a cardio activity**.
 
-1. **Prescribed Values**: Shows target reps, weight, RPE
-2. **Enter Actual Performance**:
-   - Reps performed
-   - Weight used
-   - RPE (Rate of Perceived Exertion, 1-10)
-   - Time (for timed exercises)
-
-3. **Mark Set Status**:
-   - ✓ Completed
-   - → Completed as prescribed
-   - ✕ Skipped
-
-#### Adding Notes
-
-- **Exercise notes**: Technique cues, form feedback
-- **Set notes**: How the set felt, any issues
-- **Session notes**: Overall session quality, energy levels
-
-#### Rest Timer
-
-- Auto-starts after completing a set
-- Shows prescribed rest period
-- Customisable per exercise
-- Can be dismissed or adjusted
-
-### Completing a Session
-
-1. Review all exercises and sets
-2. Add session notes (optional)
-3. Click "Complete Session"
-4. Session data is saved and analytics updated
-
-### Editing Past Sessions
-
-1. Go to History
-2. Find the session
-3. Click to expand
-4. Click "Edit"
-5. Make changes
-6. Save
+Workset reads lap summaries, including duration and available distance, heart rate and calories. It discards the GPS track and source file. An activity with the same start time in your account is treated as a repeat. This is a manual transfer and does not require iCardio credentials.
 
 ---
 
@@ -628,52 +552,21 @@ Monitor all athlete activity:
 
 ## Mobile & Offline Usage
 
-### Installing the Progressive Web App (PWA)
+### Install on iPhone
 
-**iOS (Safari)**:
-1. Open workset.kneebone.com.au
-2. Tap Share button
-3. Select "Add to Home Screen"
-4. Confirm installation
+1. While connected to your Workset server, open its HTTPS address in Safari and log in. From the workout log, tap **Share → Add to Home Screen** and choose **Add**. If shown, leave **Open as Web App** enabled.
+2. Launch Workset from the new icon while still online. Sign in and open **Log workout**. Wait for **Ready for offline use** below the library or check **Offline & sync** from the menu.
+3. Before going out, try opening the installed app in aeroplane mode. Confirm you can search for an exercise, then turn connectivity back on.
 
-**Android (Chrome)**:
-1. Open workset.kneebone.com.au
-2. Tap menu (three dots)
-3. Select "Install App" or "Add to Home Screen"
-4. Confirm installation
+Use the same installed app each time. Safari and the Home Screen app can have separate storage. Other browsers may offer **Install app** in their menu.
 
-**Desktop (Chrome/Edge)**:
-1. Click install icon in address bar
-2. Confirm installation
-3. App opens in standalone window
+### Log offline and sync at home
 
-### Using Offline
+Use the same workout log and exercise search offline. **Finish → Save workout** queues the completed workout on this device. A pending count appears in the header. Tap it to inspect saved sets or select **Sync now**. History, planned sessions, analytics and cardio imports need a connection.
 
-The app works offline for:
+Workset retries while the log is open, when the connection returns and when the app resumes. iOS may suspend it in the background. Once you are home, open Workset, sign back in to the same account if prompted, and wait for the pending count to clear. Check **History** on either device. A retry after a lost response uses the same workout ID.
 
-**Viewing**:
-- Recently viewed sessions
-- Cached programme data
-- Exercise library
-- Recent analytics
-
-**Logging**:
-- Start new session
-- Log sets and reps
-- Add notes
-- Complete session
-
-**Syncing**:
-- Data saved locally
-- Auto-syncs when online
-- Conflict resolution if needed
-- Sync indicator in header
-
-**Limitations**:
-- Cannot create new programmes offline
-- Template library requires connection
-- Some charts may show cached data
-- Shared content requires connection
+Only use offline storage on a trusted device. Logging out locks the local data until you log back in. Clearing website data, uninstalling the app or running out of device storage can lose unsynced workouts. Keep the app installed until you confirm the workout in History.
 
 ---
 
@@ -686,22 +579,13 @@ The app works offline for:
 **Solutions**:
 1. Check email address is correct
 2. Ensure password is correct
-3. Clear browser cache
+3. Confirm all workouts have synced before clearing browser data
 4. Try password reset
 5. Check email verification status
 
 #### "Session won't save"
 
-**Causes**:
-- Offline with sync disabled
-- Browser storage full
-- Session timeout
-
-**Solutions**:
-1. Check internet connection
-2. Refresh page (data usually preserved)
-3. Clear browser cache
-4. Check browser storage settings
+Check that every row has reps and the weight is blank or a number with up to two decimal places. For a pending workout, reconnect to your server, sign in to the same account and open **Offline & sync**. If the device reports a storage error or conflicting edits in another tab, copy the numbers somewhere safe before reloading.
 
 #### "Exercise not found"
 
@@ -716,7 +600,7 @@ The app works offline for:
 **Solutions**:
 1. Refresh the page
 2. Check internet connection
-3. Clear browser cache
+3. Confirm all workouts have synced before clearing browser data
 4. Try different browser
 5. Contact support if persists
 
@@ -726,12 +610,12 @@ The app works offline for:
 1. Ensure session is completed (not just saved)
 2. Wait a few minutes for processing
 3. Refresh the analytics page
-4. Clear cache and reload
+4. Reload History
 
 ### Performance Issues
 
 **Slow loading**:
-- Clear browser cache
+- Confirm all workouts have synced before clearing browser data
 - Check internet speed
 - Close unused tabs
 - Disable browser extensions

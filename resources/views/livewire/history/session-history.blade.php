@@ -1,6 +1,6 @@
 <div class="space-y-6">
-    <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-        <div class="p-6">
+    <div class="bg-white overflow-hidden shadow-sm rounded-2xl">
+        <div class="p-4 sm:p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-6">
                 {{ __('Training History') }}
             </h3>
@@ -8,25 +8,25 @@
             <!-- Filters -->
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('Search') }}</label>
-                    <input
+                    <label for="history-search" class="block text-sm font-medium text-gray-700 mb-1">{{ __('Search') }}</label>
+                    <input id="history-search"
                         type="text"
                         wire:model.live.debounce.300ms="search"
-                        placeholder="{{ __('Search exercises...') }}"
+                        placeholder="{{ __('Search exercises or cardio...') }}"
                         class="w-full border-gray-300 focus:border-blue-500 focus:ring-blue-500 rounded-md shadow-sm"
                     >
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('From') }}</label>
-                    <input
+                    <label for="history-from" class="block text-sm font-medium text-gray-700 mb-1">{{ __('From') }}</label>
+                    <input id="history-from"
                         type="date"
                         wire:model.live="dateFrom"
                         class="w-full border-gray-300 focus:border-blue-500 focus:ring-blue-500 rounded-md shadow-sm"
                     >
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('To') }}</label>
-                    <input
+                    <label for="history-to" class="block text-sm font-medium text-gray-700 mb-1">{{ __('To') }}</label>
+                    <input id="history-to"
                         type="date"
                         wire:model.live="dateTo"
                         class="w-full border-gray-300 focus:border-blue-500 focus:ring-blue-500 rounded-md shadow-sm"
@@ -67,9 +67,9 @@
             @else
                 <div class="space-y-3">
                     @foreach($sessions as $session)
-                        <div
-                            wire:click="viewSession('{{ $session->id }}')"
-                            class="cursor-pointer border border-gray-200 rounded-lg p-4 hover:border-blue-500 hover:shadow-sm transition"
+                        <a
+                            href="{{ route('history.show', $session) }}"
+                            class="block border border-gray-200 rounded-xl p-4 hover:border-green-700 hover:shadow-sm transition"
                         >
                             <div class="flex justify-between items-start mb-2">
                                 <div>
@@ -80,7 +80,7 @@
                                         {{ $session->started_at->format('g:i A') }}
                                         @if($session->completed_at)
                                             - {{ $session->completed_at->format('g:i A') }}
-                                            ({{ $session->started_at->diffInMinutes($session->completed_at) }} min)
+                                            ({{ round($session->started_at->diffInMinutes($session->completed_at)) }} min)
                                         @endif
                                     </div>
                                 </div>
@@ -97,20 +97,28 @@
                                 </div>
                             </div>
 
-                            <div class="text-sm text-gray-600">
-                                {{ $session->sessionSets->groupBy(fn($set) => $set->exercise_id ?? $set->member_exercise_id)->count() }} exercises,
-                                {{ $session->sessionSets->count() }} total sets
-                            </div>
-
-                            @if($session->sessionSets->isNotEmpty())
-                                <div class="mt-2 text-xs text-gray-500">
-                                    {{ $session->sessionSets->unique(fn($set) => $set->exercise_id ?? $set->member_exercise_id)->take(3)->map(fn($set) => $set->exercise?->name ?? $set->memberExercise?->name)->implode(', ') }}
-                                    @if($session->sessionSets->unique(fn($set) => $set->exercise_id ?? $set->member_exercise_id)->count() > 3)
-                                        {{ __('and more...') }}
+                            @if($session->exercises->isNotEmpty())
+                                <div class="text-sm text-gray-600">
+                                    {{ trans_choice('{1} 1 exercise|[2,*] :count exercises', $session->exercises->count()) }},
+                                    {{ trans_choice('{1} 1 set|[0,*] :count sets', $session->session_sets_count) }}
+                                </div>
+                                <div class="mt-2 text-sm text-gray-700">
+                                    {{ $session->exercises->take(3)->map(fn($exercise) => $exercise->getExerciseName())->implode(', ') }}
+                                    @if($session->exercises->count() > 3)
+                                        {{ __('and more…') }}
                                     @endif
                                 </div>
                             @endif
-                        </div>
+
+                            @foreach($session->cardioEntries as $entry)
+                                <div class="mt-2 text-sm text-gray-700">
+                                    {{ $entry->cardio_type->label() }}
+                                    @if($entry->distance !== null)
+                                        · {{ $entry->distance }} {{ $entry->distance_unit }}
+                                    @endif
+                                </div>
+                            @endforeach
+                        </a>
                     @endforeach
                 </div>
 

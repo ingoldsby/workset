@@ -2,10 +2,11 @@
 
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\WorkoutLogController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return redirect()->route('today.index');
+    return redirect()->route('log.index');
 })->middleware(['auth', 'verified']);
 
 // Health check endpoint (accessible without auth for monitoring)
@@ -18,12 +19,12 @@ Route::get('/offline', fn () => view('offline'))->name('offline');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // Dashboard alias for compatibility with Breeze tests
-    Route::get('/dashboard', fn () => redirect()->route('today.index'))->name('dashboard');
+    Route::get('/dashboard', fn () => redirect()->route('log.index'))->name('dashboard');
 
     // Main app sections
     Route::get('/today', fn () => view('today.index'))->name('today.index');
     Route::get('/plan', fn () => view('plan.index'))->name('plan.index');
-    Route::get('/log/{session?}', fn (?string $session = null) => view('log.index', ['session' => $session]))->name('log.index');
+    Route::get('/log/{session?}', [WorkoutLogController::class, 'index'])->name('log.index');
     Route::get('/programs', fn () => view('programs.index'))->name('programs.index');
     Route::get('/programs/progression-builder', fn () => view('programs.progression-builder'))->name('programs.progressionBuilder');
     Route::get('/programs/{program}', fn (string $program) => view('programs.show', ['program' => $program]))->name('programs.show');
@@ -51,4 +52,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('invites.resend');
 });
 
+Route::get('/log-shell', [WorkoutLogController::class, 'shell'])->name('log.shell');
+
+require __DIR__.'/quick.php';
+require __DIR__.'/cardio-import.php';
 require __DIR__.'/auth.php';
