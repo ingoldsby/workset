@@ -95,33 +95,14 @@ docker-compose logs app | grep -i error
 
 If the schema is compatible, revert the problematic changes through a reviewed commit to `main`, then deploy that revision. The workflow accepts the current main revision only. Check the logs before restoring any database backup. Restoring a backup can discard workouts logged since it was created.
 
-### Emergency Rollback (Database Restore Required)
+### Restore a pre-deployment database backup
 
-If migrations caused issues:
+The updater stores a compressed SQL dump in `/var/backups/workset/pre-deployment/workset_<timestamp>_<revision>.sql.gz` on the server. The timestamp is UTC. Only verified dumps receive the `.sql.gz` suffix. The separate `scripts/backup/restore-database.sh` tool expects an encrypted backup produced by `backup-database.sh` and cannot read this file.
 
-```bash
-# SSH to production
-ssh user@workset.kneebone.com.au
-cd /var/www/workset
-
-# Enable maintenance mode
-docker-compose exec app php artisan down
-
-# Restore pre-deployment backup
-./scripts/backup/restore-database.sh \
-  /var/backups/workset/pre-deployment/workset_<timestamp>_<revision>.sql.gz
-
-# Rollback code
-git checkout <previous-commit>
-docker-compose down
-docker-compose up -d
-
-# Disable maintenance mode
-docker-compose exec app php artisan up
-
-# Verify
-./scripts/deploy/health-check.sh production
-```
+1. Stop writes and preserve a fresh copy of the current database before restoring anything.
+2. Run `gzip -t` on the selected dump. Import it into a separate MySQL database and verify the expected members, exercises and workouts.
+3. Reconcile recent writes, switch the application to the verified database and compatible code, and rebuild caches and assets. Restart the app and workers.
+4. Leave maintenance mode and repeat the [post-deployment checks](#post-deployment-verification).
 
 ## Maintenance Mode
 
@@ -187,9 +168,7 @@ docker-compose exec app php artisan migrate:status
 
 ⚠️ **Warning**: This project does not use `down()` methods in migrations (per project guidelines).
 
-To rollback:
-1. Restore from pre-deployment backup
-2. Redeploy previous code version
+For a schema rollback, follow the [database restore procedure](#restore-a-pre-deployment-database-backup).
 
 ## Cache Management
 
@@ -357,9 +336,9 @@ docker-compose exec app php artisan migrate:status
 # Check for migration errors
 docker-compose logs app | grep -i migration
 
-# Fix: Restore database and investigate migration
-./scripts/backup/restore-database.sh <backup-file>
 ```
+
+Inspect the failed migration and any partial schema changes before retrying. If a restore is necessary, follow the [database restore procedure](#restore-a-pre-deployment-database-backup).
 
 ### Services Won't Start After Deployment
 

@@ -41,9 +41,13 @@ app php artisan migrate:status >/dev/null
 # Build before maintenance without writing into the live frontend or exposing .env.
 release=$(mktemp -d)
 maintenance=0
+partial_backup=
 cleanup() {
     if (( maintenance )); then
         app php artisan up || echo 'Run php artisan up on the server.' >&2
+    fi
+    if [[ -n "$partial_backup" ]]; then
+        rm -f -- "$partial_backup"
     fi
     rm -rf -- "$release"
 }
@@ -59,15 +63,18 @@ grep -q 'resources/js/logger.js' "$release/public/build/manifest.json"
 backup_dir=/var/backups/workset/pre-deployment
 mkdir -p "$backup_dir"
 backup="$backup_dir/workset_$(date -u +%Y%m%dT%H%M%SZ)_${revision:0:8}.sql.gz"
+partial_backup=$(mktemp "$backup_dir/.workset.XXXXXXXX.partial")
 (
     umask 077
     "${compose[@]}" exec -T mysql sh -ec '
         export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"
         exec mysqldump --single-transaction --quick --no-tablespaces -u root "$MYSQL_DATABASE"
-    ' </dev/null | gzip > "$backup"
+    ' </dev/null | gzip > "$partial_backup"
 )
-gzip -t "$backup"
-gzip -cd "$backup" | grep 'CREATE TABLE .*training_sessions' >/dev/null
+gzip -t "$partial_backup"
+gzip -cd "$partial_backup" | grep 'CREATE TABLE .*training_sessions' >/dev/null
+mv -- "$partial_backup" "$backup"
+partial_backup=
 
 app php artisan down --retry=60
 maintenance=1
